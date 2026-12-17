@@ -134,8 +134,9 @@ public class KillBillJndiLdapRealm extends JndiLdapRealm {
         LdapContext systemLdapCtx = null;
         try {
             systemLdapCtx = ldapContextFactory.getSystemLdapContext();
+            final String escapedUserName = escapeLdapSearchFilter(userName);
             final NamingEnumeration<SearchResult> usersFound = systemLdapCtx.search(searchBase,
-                                                                                    dnSearchFilter.replace(USERDN_SUBSTITUTION_TOKEN, userName),
+                                                                                    dnSearchFilter.replace(USERDN_SUBSTITUTION_TOKEN, escapedUserName),
                                                                                     SUBTREE_SCOPE);
             return usersFound.hasMore() ? usersFound.next().getNameInNamespace() : null;
         } catch (final AuthenticationException ex) {
@@ -147,6 +148,36 @@ public class KillBillJndiLdapRealm extends JndiLdapRealm {
         } finally {
             LdapUtils.closeContext(systemLdapCtx);
         }
+    }
+
+    private String escapeLdapSearchFilter(final String input) {
+        if (input == null) {
+            return null;
+        }
+        final StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < input.length(); i++) {
+            final char c = input.charAt(i);
+            switch (c) {
+                case '\\':
+                    sb.append("\\5c");
+                    break;
+                case '*':
+                    sb.append("\\2a");
+                    break;
+                case '(':
+                    sb.append("\\28");
+                    break;
+                case ')':
+                    sb.append("\\29");
+                    break;
+                case '\u0000':
+                    sb.append("\\00");
+                    break;
+                default:
+                    sb.append(c);
+            }
+        }
+        return sb.toString();
     }
 
     @Override
